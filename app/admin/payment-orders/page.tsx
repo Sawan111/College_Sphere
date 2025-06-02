@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Header } from "@/components/header"
 import { useAuth } from "@/contexts/auth-context"
-import { supabase } from "@/lib/supabase/client"
 import { AlertCircle, CheckCircle, RefreshCw, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 
@@ -54,26 +53,26 @@ export default function AdminPaymentOrdersPage() {
     fetchPaymentOrders()
   }, [user, router])
 
-  const fetchPaymentOrders = async () => {
-    setIsLoading(true)
-    setError("")
+const fetchPaymentOrders = async () => {
+  setIsLoading(true)
+  setError("")
 
-    try {
-      const { data, error } = await supabase
-        .from("payment_orders")
-        .select("*")
-        .order("created_at", { ascending: false })
+  try {
+    const response = await fetch("/api/admin/payment-orders")
+    const data = await response.json()
 
-      if (error) throw error
-
-      setPaymentOrders(data || [])
-    } catch (err) {
-      console.error("Error fetching payment orders:", err)
-      setError("Failed to load payment orders")
-    } finally {
-      setIsLoading(false)
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to fetch payment orders")
     }
+
+    setPaymentOrders(data.orders || [])
+  } catch (err) {
+    console.error("Error fetching payment orders:", err)
+    setError("Failed to load payment orders")
+  } finally {
+    setIsLoading(false)
   }
+}
 
   const handleProcessPayment = async (order: PaymentOrder) => {
     setProcessingId(order.id)
@@ -99,13 +98,23 @@ export default function AdminPaymentOrdersPage() {
         throw new Error(data.error || "Failed to update credits")
       }
 
-      // Update the payment order status
-      const { error: updateError } = await supabase
-        .from("payment_orders")
-        .update({ status: "completed", updated_at: new Date().toISOString() })
-        .eq("id", order.id)
+// Update the payment order status
+const updateResponse = await fetch("/api/admin/update-payment-status-order", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    orderId: order.id,
+    status: "completed"
+  }),
+})
 
-      if (updateError) throw updateError
+const updateData = await updateResponse.json()
+
+if (!updateResponse.ok) {
+  throw new Error(updateData.error || "Failed to update payment status")
+}
 
       setSuccessMessage(`Successfully added ${order.credits} credits to ${order.user_name}`)
 

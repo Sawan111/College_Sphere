@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Header } from "@/components/header"
 import { useAuth } from "@/contexts/auth-context"
-import { supabase } from "@/lib/supabase/client"
 import { AlertCircle, CheckCircle, RefreshCw } from "lucide-react"
 
 interface PaymentAttempt {
@@ -51,26 +50,26 @@ export default function AdminPaymentsPage() {
     fetchPaymentAttempts()
   }, [user, router])
 
-  const fetchPaymentAttempts = async () => {
-    setIsLoading(true)
-    setError("")
+const fetchPaymentAttempts = async () => {
+  setIsLoading(true)
+  setError("")
 
-    try {
-      const { data, error } = await supabase
-        .from("payment_attempts")
-        .select("*")
-        .order("created_at", { ascending: false })
+  try {
+    const response = await fetch("/api/admin/payment-attempts")
+    const data = await response.json()
 
-      if (error) throw error
-
-      setPaymentAttempts(data || [])
-    } catch (err) {
-      console.error("Error fetching payment attempts:", err)
-      setError("Failed to load payment attempts")
-    } finally {
-      setIsLoading(false)
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to fetch payment attempts")
     }
+
+    setPaymentAttempts(data.paymentAttempts || [])
+  } catch (err) {
+    console.error("Error fetching payment attempts:", err)
+    setError("Failed to load payment attempts")
+  } finally {
+    setIsLoading(false)
   }
+}
 
   const handleProcessPayment = async (attempt: PaymentAttempt) => {
     setProcessingId(attempt.id)
@@ -97,12 +96,22 @@ export default function AdminPaymentsPage() {
       }
 
       // Update the payment attempt status
-      const { error: updateError } = await supabase
-        .from("payment_attempts")
-        .update({ status: "completed", updated_at: new Date().toISOString() })
-        .eq("id", attempt.id)
+const updateResponse = await fetch("/api/admin/update-payment-status", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    paymentId: attempt.id,
+    status: "completed"
+  }),
+})
 
-      if (updateError) throw updateError
+const updateData = await updateResponse.json()
+
+if (!updateResponse.ok) {
+  throw new Error(updateData.error || "Failed to update payment status")
+}
 
       setSuccessMessage(`Successfully added ${attempt.credits} credits to ${attempt.user_name}`)
 

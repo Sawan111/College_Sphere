@@ -1,5 +1,4 @@
-import { getSupabaseClient } from "./supabase/client"
-import type { User, Category, IndianState, Gender } from "./types"
+import type { User, Category, IndianState, Gender } from "./types";
 
 export async function signUp(
   name: string,
@@ -7,130 +6,82 @@ export async function signUp(
   mobile: string,
   gender: Gender,
   category: Category,
-  homeState: IndianState,
+  homeState: IndianState
 ) {
   try {
-    const supabase = getSupabaseClient()
-    // Check if a user with this email or mobile already exists
-    const { data: existingUsers, error: checkError } = await supabase
-      .from("users")
-      .select("email, mobile")
-      .or(`email.eq.${email},mobile.eq.${mobile}`)
-      .limit(1)
-
-    if (checkError) throw checkError
-
-    if (existingUsers && existingUsers.length > 0) {
-      const existingUser = existingUsers[0]
-      if (existingUser.email === email && existingUser.mobile === mobile) {
-        return {
-          success: false,
-          error: "profile_exists",
-          message: "This email and mobile number are already registered. Please login instead.",
-        }
-      } else if (existingUser.email === email) {
-        return {
-          success: false,
-          error: "email_exists",
-          message: "This email is already registered. Please login instead.",
-        }
-      } else if (existingUser.mobile === mobile) {
-        return {
-          success: false,
-          error: "mobile_exists",
-          message: "This mobile number is already registered. Please login instead.",
-        }
-      }
-    }
-
-    // Generate a random UUID for the user
-    const userId = crypto.randomUUID()
-
-    // Insert the user profile data directly
-    const { data: userData, error: profileError } = await supabase
-      .from("users")
-      .insert({
-        id: userId,
+    const response = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         name,
         email,
         mobile,
-        gender, // Use the provided gender
+        gender,
         category,
-        home_state: homeState,
-        credits: 50, // Default credits on registration
-      })
-      .select()
-      .single()
+        homeState,
+      }),
+    });
 
-    if (profileError) {
-      // Profile error occurred
-      throw profileError
+    const result = await response.json();
+
+    if (result.success && result.user) {
+      localStorage.setItem("jee_predictor_user", JSON.stringify(result.user));
     }
 
-    // Store the user in local storage for session management
-    localStorage.setItem("jee_predictor_user", JSON.stringify(userData))
-
-    return { success: true, userId, user: userData }
+    return result;
   } catch (error) {
-    // Error during sign up
-    return { success: false, error }
+    return { success: false, error };
   }
 }
 
 export async function signIn(email: string, mobile: string) {
   try {
-    const supabase = getSupabaseClient()
-    // Fetch the user directly from the database
-    const { data: users, error } = await supabase
-      .from("users")
-      .select("*")
-      .eq("email", email)
-      .eq("mobile", mobile)
-      .limit(1)
+    const response = await fetch("/api/auth/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, mobile }),
+    });
 
-    if (error) throw error
+    const result = await response.json();
 
-    if (!users || users.length === 0) {
-      return { success: false, error: "Invalid email or mobile number" }
+    if (result.success && result.user) {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("jee_predictor_user", JSON.stringify(result.user));
+      }
     }
 
-    const user = users[0]
-
-    // Store the user in local storage for session management
-    if (typeof window !== "undefined") {
-      localStorage.setItem("jee_predictor_user", JSON.stringify(user))
-    }
-
-    return { success: true, user }
+    return result;
   } catch (error) {
-    // Error during sign in
-    return { success: false, error }
+    return { success: false, error };
   }
 }
 
 export async function signOut() {
   try {
     // Remove the user from local storage
-    localStorage.removeItem("jee_predictor_user")
-    return { success: true }
+    localStorage.removeItem("jee_predictor_user");
+    return { success: true };
   } catch (error) {
     // Error during sign out
-    return { success: false, error }
+    return { success: false, error };
   }
 }
 
 export async function getCurrentUser(): Promise<User | null> {
   try {
     // Get the user from local storage
-    const userJson = typeof window !== "undefined" ? localStorage.getItem("jee_predictor_user") : null
+    const userJson =
+      typeof window !== "undefined"
+        ? localStorage.getItem("jee_predictor_user")
+        : null;
 
-    if (!userJson) return null
+    if (!userJson) return null;
 
-    const user = JSON.parse(userJson) as User
+    const user = JSON.parse(userJson) as User;
 
-    return user
+    return user;
   } catch (error) {
     // Error getting current user
-    return null
+    return null;
   }
 }

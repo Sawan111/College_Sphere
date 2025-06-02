@@ -1,4 +1,3 @@
-import { supabase } from "./supabase/client"
 
 interface PaymentInitiateParams {
   amount: number
@@ -51,19 +50,36 @@ export async function initiatePayment(params: PaymentInitiateParams) {
 
 export async function updateUserCredits(userId: string, creditsToAdd: number) {
   try {
-    const { error } = await supabase
-      .from("users")
-      .update({ credits: supabase.raw(`credits + ${creditsToAdd}`) })
-      .eq("id", userId)
+    const response = await fetch("/api/update-credits", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ userId, creditsToAdd }),
+    })
 
-    if (error) {
-      // Error updating user credits
-      throw new Error(`Failed to update credits: ${error.message}`)
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+      throw new Error(errorData.error || `Server error: ${response.status}`)
     }
 
-    return true
+    const data = await response.json()
+    
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to update credits')
+    }
+
+    return {
+      success: true,
+      newCredits: data.newCredits,
+      message: data.message
+    }
   } catch (error) {
     // Error in updateUserCredits
-    return false
+    console.error('Error updating user credits:', error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to update credits'
+    }
   }
 }

@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Header } from "@/components/header"
 import { useAuth } from "@/contexts/auth-context"
-import { supabase } from "@/lib/supabase/client"
 
 interface PaymentHistoryItem {
   id: string
@@ -34,27 +33,26 @@ export default function PaymentHistoryPage() {
     fetchPaymentHistory()
   }, [user, router])
 
-  const fetchPaymentHistory = async () => {
-    setIsLoading(true)
-    setError("")
+const fetchPaymentHistory = async () => {
+  setIsLoading(true)
+  setError("")
 
-    try {
-      const { data, error } = await supabase
-        .from("payment_history")
-        .select("*")
-        .eq("user_id", user?.id)
-        .order("created_at", { ascending: false })
+  try {
+    const response = await fetch(`/api/payment-history?userId=${user?.id}`)
+    const result = await response.json()
 
-      if (error) throw error
-
-      setPaymentHistory(data || [])
-    } catch (err) {
-      console.error("Error fetching payment history:", err)
-      setError("Failed to load payment history")
-    } finally {
-      setIsLoading(false)
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to fetch payment history')
     }
+
+    setPaymentHistory(result.data || [])
+  } catch (err) {
+    console.error("Error fetching payment history:", err)
+    setError("Failed to load payment history")
+  } finally {
+    setIsLoading(false)
   }
+}
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)

@@ -8,7 +8,6 @@ import { useAuth } from "@/contexts/auth-context"
 import { Header } from "@/components/header"
 import { CollegeTabs } from "@/components/college-tabs"
 import { BookingConfirmationModal } from "@/components/booking-confirmation-modal"
-import { supabase } from "@/lib/supabase/client"
 // Import the CollegeDetailsModal component
 import { CollegeDetailsModal } from "@/components/college-details-modal"
 import { Footer } from "@/components/footer"
@@ -55,46 +54,43 @@ export default function DashboardPage() {
   }, [user, loading, router])
 
   // Fetch college data from the explore_college table
-  useEffect(() => {
-    async function fetchCollegeData() {
-      try {
-        setIsLoadingColleges(true)
-        setCollegeError("")
+// Replace the useEffect with this
+useEffect(() => {
+  async function fetchCollegeData() {
+    try {
+      setIsLoadingColleges(true)
+      setCollegeError("")
 
-        const { data, error } = await supabase
-          .from("explore_college")
-          .select("*")
-          .order("nirf_rank", { ascending: true, nullsLast: true })
+      const response = await fetch('/api/colleges')
+      const result = await response.json()
 
-        if (error) {
-          // Error fetching college data
-          setCollegeError("Failed to load college data. Please try again later.")
-          return
-        }
-
-        // Group colleges by type
-        const grouped: GroupedColleges = {}
-        if (data) {
-          data.forEach((college: ExploreCollege) => {
-            const type = college.Type // Use exact column name with capital 'T'
-            if (!grouped[type]) {
-              grouped[type] = []
-            }
-            grouped[type].push(college)
-          })
-        }
-
-        setCollegeData(grouped)
-      } catch (error) {
-        // Error in fetchCollegeData
-        setCollegeError("An unexpected error occurred. Please try again later.")
-      } finally {
-        setIsLoadingColleges(false)
+      if (!result.success) {
+        setCollegeError("Failed to load college data. Please try again later.")
+        return
       }
-    }
 
-    fetchCollegeData()
-  }, [])
+      // Group colleges by type
+      const grouped: GroupedColleges = {}
+      if (result.data) {
+        result.data.forEach((college: ExploreCollege) => {
+          const type = college.Type
+          if (!grouped[type]) {
+            grouped[type] = []
+          }
+          grouped[type].push(college)
+        })
+      }
+
+      setCollegeData(grouped)
+    } catch (error) {
+      setCollegeError("An unexpected error occurred. Please try again later.")
+    } finally {
+      setIsLoadingColleges(false)
+    }
+  }
+
+  fetchCollegeData()
+}, [])
 
   const handleBookSession = () => {
     if (user.credits < 500) {

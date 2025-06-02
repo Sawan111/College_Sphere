@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Header } from "@/components/header"
-import { supabase } from "@/lib/supabase/client"
 import { useAuth } from "@/contexts/auth-context"
 import { AlertCircle } from "lucide-react"
 
@@ -84,45 +83,45 @@ export default function CollegeDetailsPage({ params }: { params: { name: string 
         }
 
         // Fetch all cutoffs for this institute
-        const { data, error } = await supabase
-          .from("college_cutoffs")
-          .select("*")
-          .eq("institute", collegeName)
-          .eq("academic_year", 2024)
+       const response = await fetch('/api/college/details-another', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ 
+    collegeName, 
+    userId: user.id,
+    currentCredits: user.credits 
+  })
+})
 
-        if (error) throw error
+const result = await response.json()
 
-        if (data && data.length > 0) {
-          setCollegeData(data)
+if (!result.success) {
+  throw new Error(result.error)
+}
 
-          // Extract college info
-          const uniqueDepartments = [...new Set(data.map((item) => item.department))].sort()
-          setCollegeInfo({
-            institute_type: data[0].institute_type,
-            state: data[0].state,
-            NIRF: data[0].NIRF,
-            departments: uniqueDepartments,
-          })
+if (result.data && result.data.length > 0) {
+  setCollegeData(result.data)
+  
+  // Extract college info
+  const uniqueDepartments = [...new Set(result.data.map((item) => item.department))].sort()
+  setCollegeInfo({
+    institute_type: result.data[0].institute_type,
+    state: result.data[0].state,
+    NIRF: result.data[0].NIRF,
+    departments: uniqueDepartments,
+  })
 
-          // Deduct credits if not already done for this session
-          if (!creditDeducted) {
-            const { error: updateError } = await supabase
-              .from("users")
-              .update({ credits: user.credits - 10 })
-              .eq("id", user.id)
-
-            if (updateError) throw updateError
-
-            setCreditDeducted(true)
-
-            // Update local user state
-            if (user) {
-              user.credits -= 10
-            }
-          }
-        } else {
-          setError("No data available for this college")
-        }
+  // Credits were already deducted on server
+  if (result.creditsDeducted) {
+    setCreditDeducted(true)
+    // Update local user state
+    if (user) {
+      user.credits -= 10
+    }
+  }
+} else {
+  setError("No data available for this college")
+}
       } catch (err) {
         // Error fetching college details
         setError("Failed to fetch college details. Please try again later.")

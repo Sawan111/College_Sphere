@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Header } from "@/components/header"
 import { useAuth } from "@/contexts/auth-context"
-import { supabase } from "@/lib/supabase/client"
 import { RefreshCw } from "lucide-react"
 
 interface CreditPurchase {
@@ -52,26 +51,26 @@ export default function AdminCreditPurchasesPage() {
     fetchCreditPurchases()
   }, [user, router])
 
-  const fetchCreditPurchases = async () => {
-    setIsLoading(true)
-    setError("")
+const fetchCreditPurchases = async () => {
+  setIsLoading(true)
+  setError("")
 
-    try {
-      const { data, error } = await supabase
-        .from("credit_purchases")
-        .select("*")
-        .order("purchase_date", { ascending: false })
+  try {
+    const response = await fetch('/api/admin/credit-purchases')
+    const result = await response.json()
 
-      if (error) throw error
-
-      setCreditPurchases(data || [])
-    } catch (err) {
-      console.error("Error fetching credit purchases:", err)
-      setError("Failed to load credit purchases")
-    } finally {
-      setIsLoading(false)
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to fetch credit purchases')
     }
+
+    setCreditPurchases(result.data || [])
+  } catch (err: any) {
+    console.error("Error fetching credit purchases:", err)
+    setError("Failed to load credit purchases")
+  } finally {
+    setIsLoading(false)
   }
+}
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
